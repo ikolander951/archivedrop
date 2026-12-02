@@ -15,6 +15,7 @@ import ia_autodl as core  # noqa: E402
 import ntfy_inbox as phone  # noqa: E402
 
 GUI_PID = core.HOME / "gui.pid"
+TITLES_FILE = core.HOME / "titles.json"   # cache, so each item's title is looked up once
 FOLLOWUP_SECONDS = 15 * 60     # a bare folder name applies to links sent within this window
 
 
@@ -97,7 +98,7 @@ if "--background" in sys.argv:                       # scheduled task: no window
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.9.8"
+VERSION = "1.9.9"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600
@@ -122,7 +123,11 @@ class Api:
         core.apply_limits(self._cfg)
         for p in (core.QUEUE, core.WATCH):
             p.touch(exist_ok=True)
-        self._jobs = {}          # id -> dict(raw, item, types, folder, status, kind, dest)
+        self._jobs = {}          # id -> dict(raw, item, title, types, folder, status, kind, dest)
+        titles = core.load_json(TITLES_FILE, {})
+        self._titles = titles if isinstance(titles, dict) else {}   # item ID -> its title on archive.org
+        self._title_wait = set()     # item IDs whose title is being looked up
+        self._title_gate = threading.Semaphore(2)   # at most 2 title lookups at a time
         self._by_raw = {}
         self._next_id = 1
         self._logs = []
@@ -167,13 +172,52 @@ class Api:
         with self._lock:
             jid = self._next_id
             self._next_id += 1
+            ident = spec["target"] if spec["kind"] == "item" else None
             self._jobs[jid] = dict(
                 id=jid, raw=raw, status=status, kind=kind, dest=None,
                 item=spec["target"] + (f"/{spec['file']}" if spec["file"] else ""),
+                title=(spec["file"] or self._titles.get(ident)) if ident else None,
                 types=", ".join(g.lstrip("*") for g in spec["globs"]) or "All files",
                 folder=spec["subfolder"] or "Downloads")
             self._by_raw[raw] = jid
-            return jid
+        if ident and not spec["file"] and ident not in self._titles:
+            self._want_title(ident)
+        return jid
+
+    def _want_title(self, ident):
+        """Look up an item's title in the background (one small request to archive.org's metadata API)."""
+        with self._lock:
+            if ident in self._title_wait:
+                return
+            self._title_wait.add(ident)
+
+        def run():
+            title = None
+            try:
+                import requests
+                with self._title_gate:
+                    r = requests.get(f"https://archive.org/metadata/{ident}/metadata/title", timeout=20)
+                res = r.json().get("result") if r.ok else None
+                title = res[0] if isinstance(res, list) and res else res
+            except Exception:
+                pass
+            with self._lock:
+                self._title_wait.discard(ident)
+            if isinstance(title, str) and title.strip():
+                self._got_title(ident, title.strip())
+        threading.Thread(target=run, daemon=True).start()
+
+    def _got_title(self, ident, title):
+        with self._lock:
+            self._titles[ident] = title
+            for j in self._jobs.values():
+                if j["item"] == ident:
+                    j["title"] = title
+            data = dict(self._titles)
+        try:
+            core.save_json(TITLES_FILE, data)
+        except Exception:
+            pass
 
     def _set(self, raw, status, kind):
         with self._lock:
@@ -521,7 +565,14 @@ class Api:
 
     def info(self):
         return dict(systems=self._systems(), root=self._cfg["download_dir"],
-                    unsorted=self._cfg.get("unsorted_dir") or self._cfg["download_dir"])
+                    unsorted=self._cfg.get("unsorted_dir") or self._cfg["download_dir"],
+                    details=bool(self._cfg.get("show_details")))
+
+    def set_details(self, on):
+        """Remember the Details switch (technical view) between launches."""
+        self._cfg["show_details"] = bool(on)
+        self._save_cfg()
+        return dict(ok=True)
 
     def check(self, link):
         link = (link or "").strip().strip('"')
@@ -541,13 +592,18 @@ class Api:
             files = [f for f in item.get_files() if core.wanted(f, {**spec, "globs": []}, self._cfg)]
         except Exception as e:
             return dict(ok=False, error=f"Couldn't reach archive.org: {e}")
+        title = item.metadata.get("title")
+        if isinstance(title, list):
+            title = title[0] if title else None
+        if isinstance(title, str) and title.strip() and self._titles.get(spec["target"]) != title.strip():
+            self._got_title(spec["target"], title.strip())
         counts, sizes = Counter(), Counter()
         for f in files:
             ext = Path(f.name).suffix.lower() or "no extension"
             counts[ext] += 1
             sizes[ext] += int(f.size or 0)
         return dict(ok=True, key=f"{spec['target']}/{spec['file'] or ''}",
-                    title=item.metadata.get("title") or spec["target"], single=bool(spec["file"]),
+                    title=(title.strip() if isinstance(title, str) else "") or spec["target"], single=bool(spec["file"]),
                     count=len(files), size=sum(sizes.values()),
                     exts=[dict(ext=e, n=n, size=sizes[e]) for e, n in counts.most_common(14)])
 

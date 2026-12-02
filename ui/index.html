@@ -245,6 +245,9 @@ details.adv summary:hover{background:rgba(255,255,255,.07);color:var(--ink)}
   background:rgba(8,4,24,.4);box-shadow:var(--well);color:var(--muted)}
 .badge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .badge.active{color:var(--cyan)}.badge.done{color:var(--ok)}.badge.failed{color:var(--bad)}.badge.paused{color:var(--warn)}
+.detpill.on{color:#fff;border-color:rgba(255,120,220,.55);background:linear-gradient(135deg,rgba(255,79,200,.35),rgba(150,90,255,.35))}
+.list .tip{flex:none;margin-top:auto;padding:12px 16px;border-radius:20px;border:1px dashed rgba(255,255,255,.14);color:var(--muted);font-size:12.5px;line-height:1.55}
+.list .tip b{color:var(--ink);font-weight:600}
 .list .empty{margin:auto;text-align:center;color:var(--muted);padding:24px;max-width:230px;line-height:1.55}
 
 /* activity log: full height, readable, coloured by kind of line */
@@ -326,6 +329,7 @@ body.leaving .app{opacity:0;transform:scale(.975);transition:opacity .2s var(--o
     <div class="brand pywebview-drag-region"><img class="mark" src="logo.svg" alt="">ArchiveDrop</div>
     <div class="grow pywebview-drag-region"></div>
     <button class="btn ic updpill" id="updPill" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 19V7M7 11l5-5 5 5"/><path d="M5 20h14"/></svg><span id="updTxt">Update</span></button>
+    <button class="btn ic detpill" id="detailsBtn" title="Show technical details: item IDs, full paths, per-file speeds" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Details</button>
     <button class="btn ic phonepill" id="phonePill" title="Phone links"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg><span class="pdot"></span>Phone</button>
     <button class="btn ic" id="settingsBtn"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>Settings</button>
     <div class="chrome">
@@ -394,7 +398,15 @@ body.leaving .app{opacity:0;transform:scale(.975);transition:opacity .2s var(--o
 <div class="toast glass" id="toast"></div>
 
 <script>
-let api, info = {systems: [], root: "", unsorted: ""};
+let api, info = {systems: [], root: "", unsorted: ""}, details = false;
+function setDetails(on, save) {
+  details = !!on;
+  document.body.classList.toggle("details", details);
+  const b = $("#detailsBtn"); b.classList.toggle("on", details); b.setAttribute("aria-pressed", details);
+  b.title = details ? "Hide technical details" : "Show technical details: item IDs, full paths, per-file speeds";
+  lastJobs = ""; updateWhere();
+  if (save) api.set_details(details);
+}
 let preview = null, logLen = 0, checking = null, bulk = null, tab = "now", polled = false, idleSig = "";
 const LINK_RE = /(?:https?:\/\/)?(?:www\.)?archive\.org\/(?:details|download)\/[^\s"'<>|]+/gi;
 function extractLinks(text) { return [...new Set((text.match(LINK_RE) || []).map(l => l.replace(/[),.;]+$/, "")))]; }
@@ -459,7 +471,7 @@ function chosenTypes() {
 function updateWhere() {
   const s = $("#system").value.trim();
   const isAbs = /^[a-z]:\\|^\\\\/i.test(s);
-  $("#where").textContent = !s ? `Saves to ${info.unsorted}\\<item>` :
+  $("#where").textContent = !s ? (details ? `Saves to ${info.unsorted}\\<item ID>` : `Saves to ${info.unsorted}, in a folder named after each item`) :
     isAbs ? `Saves to ${s}` : `Saves to ${info.root}\\${s}` + (info.systems.length && !info.systems.includes(s) ? "  (new folder)" : "");
 }
 
@@ -503,6 +515,7 @@ function renderJobs(jobs) {
   let empty = list.querySelector(".empty");
   if (!jobs.length) {
     list.querySelectorAll(".job:not(.leaving)").forEach(foldAway);
+    list.querySelector(".tip")?.remove();
     if (!empty) setTimeout(() => { if (!list.querySelector(".job:not(.leaving)") && !list.querySelector(".empty"))
       list.insertAdjacentHTML("beforeend", `<div class="empty">Links you add show up here.</div>`); }, 380);
     return;
@@ -530,8 +543,12 @@ function renderJobs(jobs) {
     }
     list.appendChild(el);                       // keeps the order above; moving a node doesn't rebuild it
     const n = el.querySelector(".name"), sub = el.querySelector(".sub"), b = el.querySelector(".badge");
-    if (n.textContent !== j.item) { n.textContent = j.item; n.title = j.item; }
-    const subText = `${j.types} to ${j.folder}`; if (sub.textContent !== subText) sub.textContent = subText;
+    const label = details ? j.item : (j.title || j.item);
+    const tip = j.title && j.title !== j.item ? `${j.title}\nItem ID: ${j.item}` : j.item;
+    if (n.textContent !== label) n.textContent = label;
+    if (n.title !== tip) n.title = tip;
+    const subText = details ? `${j.types} to ${j.dest || j.folder}` : `${j.types} to ${j.folder}`;
+    if (sub.textContent !== subText) { sub.textContent = subText; sub.title = subText; }
     if (b.textContent !== j.status || !b.classList.contains(j.kind)) {
       const had = b.textContent !== "";
       b.className = "badge " + j.kind; b.textContent = j.status; b.title = j.status;
@@ -539,6 +556,13 @@ function renderJobs(jobs) {
     }
   });
   list.querySelectorAll(".job.leaving").forEach(el => list.appendChild(el));
+  // Friendly view: a short tip fills the space under a short list.
+  let tipEl = list.querySelector(".tip");
+  if (!details && jobs.length < 4) {
+    if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "tip";
+      tipEl.innerHTML = `<b>Tip:</b> paste several links at once, type a folder name in <b>Save to</b>, or send links from your phone with the <b>Phone</b> button.`; }
+    list.appendChild(tipEl);
+  } else if (tipEl) tipEl.remove();
 }
 function foldAway(el) {
   el.style.maxHeight = el.offsetHeight + "px"; void el.offsetHeight;
@@ -565,7 +589,10 @@ function renderLanes(ls) {
     el.classList.toggle("verifying", ver);
     el.querySelector(".p").textContent = `${Math.floor(pct)}%`;
     el.querySelector(".fill").style.width = `calc(${pct}% - 4px)`;
-    el.querySelector(".ml").textContent = ver ? "Checking it against the archive's checksum" : `${human(l.have)} of ${human(l.size)}, ${human(l.speed)}/s`;
+    const waiting = !ver && !l.have && !l.speed;
+    el.querySelector(".ml").textContent = details
+      ? (ver ? "Checking MD5 against the archive's checksum" : `${human(l.have)} of ${human(l.size)}, ${human(l.speed)}/s`)
+      : (ver ? "Making sure the file isn't damaged" : waiting ? `Starting… (${human(l.size)})` : `${human(l.have)} of ${human(l.size)}`);
     el.querySelector(".mr").textContent = ver ? "" : l.eta ? `${dur(l.eta)} left` : "";
   });
   box.querySelectorAll(".lane:not(.leaving)").forEach(el => {
@@ -846,7 +873,8 @@ function fillSystems() { $("#systems").innerHTML = info.systems.map(s => `<optio
 async function start() {
   requestAnimationFrame(moveInk); window.addEventListener("resize", moveInk);
   api = window.pywebview.api;
-  info = await api.info(); fillSystems(); updateWhere();
+  info = await api.info(); fillSystems(); setDetails(info.details);
+  $("#detailsBtn").onclick = () => setDetails(!details, true);
   const link = $("#link");
   link.addEventListener("keydown", e => { if (e.key === "Enter") check(); });
   link.addEventListener("paste", e => {
