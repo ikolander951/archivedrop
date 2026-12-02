@@ -1,10 +1,15 @@
-#define AppVer "1.9.10"
+#define AppVer "1.9.11"
 [Setup]
 AppId={{A8D3C9F2-5B1E-4C7A-9E2D-3F4B6A7C8D90}
 AppName=ArchiveDrop
 AppVersion={#AppVer}
 AppVerName=ArchiveDrop {#AppVer}
 AppPublisher=JB
+VersionInfoVersion={#AppVer}
+VersionInfoProductName=ArchiveDrop
+VersionInfoProductVersion={#AppVer}
+VersionInfoDescription=ArchiveDrop Setup
+VersionInfoCopyright=Copyright (c) 2026 John Biswas. MIT License.
 DefaultDirName={localappdata}\Programs\ArchiveDrop
 DefaultGroupName=ArchiveDrop
 DisableProgramGroupPage=yes
@@ -26,6 +31,8 @@ CloseApplications=yes
 
 [Messages]
 WelcomeLabel2=This installs ArchiveDrop {#AppVer} on this PC.%n%nPaste an archive.org link, pick the file types, and the files download to the folder you choose. Books, old software, audio and video.
+; the Welcome page is skipped (Inno's default), so the update-check notice goes on the Tasks page everyone sees
+SelectTasksLabel2=Select the additional tasks you want Setup to perform while installing [name], then click Next.%n%nArchiveDrop checks GitHub for updates when it starts and every few hours. You can turn this off in Settings. It collects no usage data.
 
 [Tasks]
 Name: "desktopicon"; Description: "Add a desktop shortcut"; GroupDescription: "Shortcuts:"

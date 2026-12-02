@@ -10,7 +10,28 @@ $iscc = if ($env:AD_ISCC)   { $env:AD_ISCC }   else { "$env:LOCALAPPDATA\Program
     internetarchive pywebview pythonnet clr_loader pyinstaller pyinstaller-hooks-contrib requests urllib3 certifi qrcode 2>&1 | Out-Null
 "DEPS: " + ((& $py -m pip list --disable-pip-version-check 2>$null | Select-String 'internetarchive|pywebview|pythonnet|pyinstaller |certifi|urllib3' | % { ($_.Line -split '\s+')[0..1] -join ' ' }) -join ', ') + " on $(& $py --version)"
 Remove-Item -Recurse -Force build_py, dist, out -ErrorAction SilentlyContinue
-& $py -m PyInstaller --noconfirm --clean --windowed --name ArchiveDrop --icon "$PSScriptRoot\archivedrop.ico" `
+# Version resource for ArchiveDrop.exe (product name and version, from VERSION in archivedrop.pyw)
+$ver = [regex]::Match((Get-Content archivedrop.pyw -Raw), '(?m)^VERSION = "([0-9.]+)"').Groups[1].Value
+if (-not $ver) { throw 'VERSION not found in archivedrop.pyw' }
+$p = ($ver.Split('.') + @('0','0','0','0'))[0..3] -join ', '
+New-Item -ItemType Directory -Force build_py | Out-Null
+[IO.File]::WriteAllText("$PSScriptRoot\build_py\version.txt", @"
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=($p), prodvers=($p), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('FileDescription', 'ArchiveDrop'),
+      StringStruct('FileVersion', '$ver'),
+      StringStruct('InternalName', 'ArchiveDrop'),
+      StringStruct('LegalCopyright', 'Copyright (c) 2026 John Biswas. MIT License.'),
+      StringStruct('OriginalFilename', 'ArchiveDrop.exe'),
+      StringStruct('ProductName', 'ArchiveDrop'),
+      StringStruct('ProductVersion', '$ver')])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"@, (New-Object Text.UTF8Encoding($false)))
+& $py -m PyInstaller --noconfirm --clean --windowed --name ArchiveDrop --icon "$PSScriptRoot\archivedrop.ico" --version-file "$PSScriptRoot\build_py\version.txt" `
     --workpath build_py --distpath dist --specpath build_py `
     --add-data "$PSScriptRoot\ui;ui" --add-data "$PSScriptRoot\archivedrop.ico;." `
     --collect-all webview --collect-all clr_loader --hidden-import clr `
