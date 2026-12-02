@@ -40,6 +40,9 @@ body{
 
 /* title bar */
 .bar{display:flex;align-items:center;gap:10px;height:46px;padding:0 6px 0 14px;border-radius:999px}
+/* No backdrop blur on the title bar: at the window's top edge WebView2 applied it to only part of the bar,
+   on and off, which showed as a light strip with a hard edge and made the bar flicker. */
+.bar.glass{backdrop-filter:none;-webkit-backdrop-filter:none}
 .brand{display:flex;align-items:center;gap:10px;font:600 16px var(--display);letter-spacing:.02em}
 .mark{width:28px;height:28px;filter:drop-shadow(0 0 10px rgba(255,79,210,.45)) drop-shadow(0 3px 4px rgba(0,0,0,.5))}
 .bar .grow{flex:1;align-self:stretch}
