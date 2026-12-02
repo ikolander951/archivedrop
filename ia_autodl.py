@@ -482,6 +482,71 @@ def _install_gate():
     R.iter_content = iter_content
 
 
+# ---------- polite retries ----------
+# When a download fails mid-way or a file server answers "busy" (429/503), the internetarchive
+# library retries after a fixed 3 seconds. File servers sit on other hosts than archive.org, so its
+# growing-wait retry adapter doesn't cover them. Download threads wait longer after each failure
+# instead, and at least as long as the server's Retry-After asks.
+BACKOFF_FIRST, BACKOFF_MAX, RETRY_AFTER_MAX = 5, 120, 600
+
+
+def backoff_wait(tries, retry_after=None):
+    """Seconds to wait before retry number `tries` (1, 2, ...): 5, 10, 20, 40, 80, then 120 each time,
+    or the server's Retry-After when that is longer (up to 10 minutes)."""
+    wait = min(BACKOFF_FIRST * 2 ** max(0, tries - 1), BACKOFF_MAX)
+    if retry_after:
+        wait = max(wait, min(retry_after, RETRY_AFTER_MAX))
+    return wait
+
+
+def parse_retry_after(value):
+    """Retry-After header (seconds or an HTTP date) to seconds, or None."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    if value.isdigit():
+        return int(value)
+    try:
+        from email.utils import parsedate_to_datetime
+        when = parsedate_to_datetime(value)
+        now = datetime.now(when.tzinfo) if when.tzinfo else datetime.now()
+        return max(0, int((when - now).total_seconds()))
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def _note_retry_after(r, *args, **kwargs):
+    """Session response hook: remember a busy server's Retry-After for the retry wait."""
+    if getattr(_TLS, "active", False) and r.status_code in (429, 503):
+        _TLS.retry_after = parse_retry_after(r.headers.get("Retry-After"))
+    return r
+
+
+def _retry_sleep(seconds):
+    """Stand-in for the library's fixed retry sleep. Outside a file download it sleeps as asked."""
+    if not getattr(_TLS, "active", False):
+        time.sleep(seconds)
+        return
+    _TLS.tries = getattr(_TLS, "tries", 0) + 1
+    wait = backoff_wait(_TLS.tries, getattr(_TLS, "retry_after", None))
+    _TLS.retry_after = None
+    log(f"  .. download interrupted, waiting {wait}s before retry {_TLS.tries}")
+    stop, end = getattr(_TLS, "stop", None), time.monotonic() + wait
+    while (left := end - time.monotonic()) > 0:
+        if stop is not None and stop.is_set():
+            raise Stopped("Stopped by user (will resume where it left off)")
+        time.sleep(min(left, 0.5))
+
+
+def _install_backoff(session):
+    from internetarchive import files as ia_files
+    if ia_files.sleep is not _retry_sleep:
+        ia_files.sleep = _retry_sleep
+    hooks = session.hooks.setdefault("response", [])
+    if _note_retry_after not in hooks:
+        hooks.append(_note_retry_after)
+
+
 def md5_file(path, on_progress=None):
     h, done = hashlib.md5(), 0
     with open(path, "rb") as fh:
@@ -551,12 +616,13 @@ def fetch_file(f, dest, target, size, cfg, on_phase=None):
     target.parent.mkdir(parents=True, exist_ok=True)
     _patch_ia_guard()
     _install_gate()
+    _install_backoff(f.item.session)
     # Restricted files: one quick check up front instead of ten slow retries ending in "forbidden"
     if getattr(f, "private", None) in (True, "true") or f.item.metadata.get("access-restricted-item") in (True, "true"):
         hint = _access_hint(f)
         if hint:
             raise IOError(hint)
-    _TLS.active, _TLS.stop = True, stop
+    _TLS.active, _TLS.stop, _TLS.tries, _TLS.retry_after = True, stop, 0, None
     try:
         for attempt in (1, 2):
             try:

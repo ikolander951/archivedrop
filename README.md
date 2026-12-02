@@ -90,6 +90,8 @@ To run without building: `python archivedrop.pyw` (window) or `python archivedro
 
 ArchiveDrop downloads whatever the Internet Archive serves for the links you give it. Only download material you have the right to download, and respect each item's license and the Internet Archive's [terms of use](https://archive.org/about/terms.php). ArchiveDrop is an independent project and isn't affiliated with the Internet Archive.
 
+The Internet Archive is a nonprofit that pays for every file it serves. If you download a lot, please consider [donating to the Internet Archive](https://archive.org/donate). When a download fails or a server is busy, ArchiveDrop waits longer before each retry (and as long as the server asks) instead of retrying right away.
+
 ## License
 
 [MIT](LICENSE) © 2026 John Biswas
