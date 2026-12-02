@@ -45,7 +45,7 @@ def shot(name):
 
 api = ad.Api()
 win = webview.create_window("ArchiveDrop", url=os.path.join(here, "ui", "index.html"), js_api=api, width=1120, height=860,
-                            frameless=True, easy_drag=False, background_color="#0e0a1f")
+                            frameless=True, easy_drag=False, background_color="#090b10")
 api._window = win
 
 def run():

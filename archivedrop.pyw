@@ -98,7 +98,7 @@ if "--background" in sys.argv:                       # scheduled task: no window
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.9.11"
+VERSION = "1.10.0"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600
@@ -976,7 +976,7 @@ def main():
     api = Api()
     api._window = webview.create_window(
         APP, url=str(RES / "ui" / "index.html"), js_api=api, width=1080, height=820,
-        min_size=(880, 660), frameless=True, easy_drag=False, background_color="#0e0a1f")
+        min_size=(880, 660), frameless=True, easy_drag=False, background_color="#090b10")
     api._window.events.shown += lambda: threading.Timer(0.3, _set_taskbar_icon).start()
     api._window.events.shown += lambda: threading.Timer(0.15, _native_frame, args=(api._window,)).start()
     webview.start(icon=str(RES / "archivedrop.ico"))

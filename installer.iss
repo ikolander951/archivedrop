@@ -1,4 +1,4 @@
-#define AppVer "1.9.11"
+#define AppVer "1.10.0"
 [Setup]
 AppId={{A8D3C9F2-5B1E-4C7A-9E2D-3F4B6A7C8D90}
 AppName=ArchiveDrop
@@ -20,7 +20,8 @@ OutputBaseFilename=ArchiveDrop-Setup
 SetupIconFile=archivedrop.ico
 UninstallDisplayIcon={app}\ArchiveDrop.exe
 UninstallDisplayName=ArchiveDrop
-WizardStyle=modern
+WizardStyle=modern dark
+WizardBackColor=#0d1118
 WizardImageFile=wizard_big.bmp,wizard_big_2x.bmp
 WizardSmallImageFile=wizard_small.bmp,wizard_small_2x.bmp
 Compression=lzma2/ultra64
