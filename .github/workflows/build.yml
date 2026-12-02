@@ -1,0 +1,82 @@
+name: Build
+
+# Builds the installer and the portable zip on a GitHub-hosted Windows machine, from this repository's source.
+# Pushing a version tag (vX.Y.Z) also puts both files in a draft release; it is published after a check.
+# Run it by hand (Actions > Build > Run workflow) to build without a release; the files are kept as an artifact.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # only used to create the draft release on a version tag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+          check-latest: true
+
+      - name: Install Inno Setup 7.1.1
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $f
+          $hash = (Get-FileHash $f -Algorithm SHA256).Hash
+          if ($hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') { throw "Inno Setup download has an unexpected SHA-256: $hash" }
+          Start-Process $f -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER' -Wait
+          $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe") |
+                  Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          "AD_ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Check the version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path installer.iss -Pattern '#define AppVer "(.+)"').Matches[0].Groups[1].Value
+          $app = (Select-String -Path archivedrop.pyw -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne $env:GITHUB_REF_NAME -or $app -ne $v) { throw "Tag $env:GITHUB_REF_NAME, installer.iss $v, archivedrop.pyw $app: they must match" }
+
+      - name: Build
+        shell: powershell   # Windows PowerShell 5.1, the same shell build.ps1 is written for
+        env:
+          AD_PYTHON: ${{ env.pythonLocation }}\python.exe
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash out\ArchiveDrop-Setup.exe, out\ArchiveDrop-Portable.zip -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content out\SHA256SUMS.txt -Encoding ascii
+          Get-Content out\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ArchiveDrop-${{ github.ref_name }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $files = 'out\ArchiveDrop-Setup.exe', 'out\ArchiveDrop-Portable.zip', 'out\SHA256SUMS.txt'
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag @files --draft --verify-tag --title "ArchiveDrop $($tag.TrimStart('v'))" --notes "Built by GitHub Actions run $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE) { exit 1 }

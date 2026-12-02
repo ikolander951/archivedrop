@@ -2,6 +2,7 @@
 build_py/
 dist/
 out/
+out-ci/
 __pycache__/
 *.pyc
 # local app data if run from source

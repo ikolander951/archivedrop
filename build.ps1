@@ -1,7 +1,9 @@
 # Builds dist\ArchiveDrop (PyInstaller) then out\ArchiveDrop-Setup.exe (Inno Setup).
 $ErrorActionPreference = 'Continue'   # PyInstaller logs to stderr; success is checked by file below
 Set-Location $PSScriptRoot
-$py = "$env:LOCALAPPDATA\Programs\Python\Python315\python.exe"
+# AD_PYTHON / AD_ISCC override the tool paths (the GitHub Actions build sets them)
+$py   = if ($env:AD_PYTHON) { $env:AD_PYTHON } else { "$env:LOCALAPPDATA\Programs\Python\Python315\python.exe" }
+$iscc = if ($env:AD_ISCC)   { $env:AD_ISCC }   else { "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe" }
 # Every build ships the latest release of every dependency
 & $py -m pip install --upgrade --quiet --disable-pip-version-check --no-warn-script-location pip 2>&1 | Out-Null
 & $py -m pip install --upgrade --upgrade-strategy eager --quiet --disable-pip-version-check --no-warn-script-location `
@@ -15,7 +17,7 @@ Remove-Item -Recurse -Force build_py, dist, out -ErrorAction SilentlyContinue
     --collect-submodules internetarchive --hidden-import ntfy_inbox --hidden-import qrcode --hidden-import qrcode.image.svg --collect-submodules qrcode --exclude-module tkinter --exclude-module PIL `
     archivedrop.pyw 2>&1 | Select-String -Pattern 'ERROR|Building EXE|completed successfully' | % { $_.Line }
 if (-not (Test-Path dist\ArchiveDrop\ArchiveDrop.exe)) { throw 'PyInstaller build failed' }
-& "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe" /Q installer.iss
+& $iscc /Q installer.iss
 if (-not (Test-Path out\ArchiveDrop-Setup.exe)) { throw 'Inno Setup build failed' }
 # Portable zip: same files plus portable.txt, so settings and queue live in a data folder beside the exe
 $port = "build_py\portable\ArchiveDrop"
