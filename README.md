@@ -86,6 +86,16 @@ To run without building: `python archivedrop.pyw` (window) or `python archivedro
 | `ui/index.html` | The interface (HTML/CSS/JS rendered by WebView2) |
 | `build.ps1`, `installer.iss`, `task.ps1` | Build script, Inno Setup installer, background-task registration |
 
+## Other tools that do this
+
+ArchiveDrop isn't the only way to bulk download from archive.org. Depending on how you work, one of these may suit you better:
+
+- **[ia](https://github.com/jjjake/internetarchive)**, the Internet Archive's own command-line tool and Python library. The best choice if you're happy in a terminal, want to script downloads or uploads, or use a Mac or Linux. ArchiveDrop is built on its library.
+- **[ia-get](https://github.com/wimpysworld/ia-get)**, a command-line downloader for Windows, Mac and Linux. Give it an item link and it fetches the files, resumes interrupted downloads and checks each file's hash.
+- **[Archive Downloader](https://addons.mozilla.org/firefox/addon/archive-downloader/)**, a Firefox extension for quick one-off jobs: scan an item or collection page, filter by file type and download the batch, with nothing to install outside the browser.
+
+ArchiveDrop is for people on Windows who download a lot and would rather not use a terminal: a queue of many links, a folder for each job, speed limits and download hours, and links sent from your phone.
+
 ## Use it responsibly
 
 ArchiveDrop downloads whatever the Internet Archive serves for the links you give it. Only download material you have the right to download, and respect each item's license and the Internet Archive's [terms of use](https://archive.org/about/terms.php). ArchiveDrop is an independent project and isn't affiliated with the Internet Archive.
