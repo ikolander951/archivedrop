@@ -46,7 +46,7 @@ jobs:
         run: |
           $v = (Select-String -Path installer.iss -Pattern '#define AppVer "(.+)"').Matches[0].Groups[1].Value
           $app = (Select-String -Path archivedrop.pyw -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
-          if ("v$v" -ne $env:GITHUB_REF_NAME -or $app -ne $v) { throw "Tag $env:GITHUB_REF_NAME, installer.iss $v, archivedrop.pyw $app: they must match" }
+          if ("v$v" -ne $env:GITHUB_REF_NAME -or $app -ne $v) { throw "Tag $env:GITHUB_REF_NAME, installer.iss $v, archivedrop.pyw ${app}: they must match" }
 
       - name: Build
         shell: powershell   # Windows PowerShell 5.1, the same shell build.ps1 is written for

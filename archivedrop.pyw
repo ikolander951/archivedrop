@@ -98,7 +98,7 @@ if "--background" in sys.argv:                       # scheduled task: no window
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.9.9"
+VERSION = "1.9.10"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600
