@@ -190,8 +190,8 @@ details.adv summary:hover{background:rgba(255,255,255,.07);color:var(--ink)}
 .sum .big{font:600 40px/1 var(--display);letter-spacing:-.01em;white-space:nowrap;
   background:linear-gradient(180deg,#fff,#ffc4f1 60%,#ff8fe3);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 4px 14px rgba(255,79,210,.45))}
-.lanes{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px 6px 4px 2px}
-.lanes::-webkit-scrollbar{width:8px}.lanes::-webkit-scrollbar-track{background:transparent}.lanes::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:999px}.lanes::-webkit-scrollbar-button{display:none}
+.lanes{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:2px 6px 4px 2px}
+.lanes::-webkit-scrollbar{width:8px}.lanes::-webkit-scrollbar-track{background:transparent}.lanes::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:999px}.lanes::-webkit-scrollbar-button{display:none}.lanes::-webkit-scrollbar-corner{background:transparent}
 .lane{flex:none;padding:13px 16px 12px;border-radius:24px;background:rgba(8,4,24,.3);box-shadow:var(--well)}
 .lane .info{display:flex;align-items:baseline;gap:12px;margin:0 4px 9px}
 .lane .info .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14.5px}
@@ -229,8 +229,8 @@ details.adv summary:hover{background:rgba(255,255,255,.07);color:var(--ink)}
 @keyframes shine{from{background-position:120% 0}to{background-position:-120% 0}}
 
 /* downloads list */
-.list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 4px 4px 2px;margin-top:10px}
-.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-track{background:transparent}.list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:999px}.list::-webkit-scrollbar-button{display:none}
+.list{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px 4px 4px 2px;margin-top:10px}
+.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-track{background:transparent}.list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:999px}.list::-webkit-scrollbar-button{display:none}.list::-webkit-scrollbar-corner{background:transparent}
 .job{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:11px 10px 12px 18px;border-radius:24px;
   background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
 .job .name{grid-column:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:32px}
@@ -501,13 +501,19 @@ function renderJobs(jobs) {
   if (!jobs.length) {
     list.querySelectorAll(".job:not(.leaving)").forEach(foldAway);
     if (!empty) setTimeout(() => { if (!list.querySelector(".job:not(.leaving)") && !list.querySelector(".empty"))
-      list.insertAdjacentHTML("beforeend", `<div class="empty">Links you add show up here, newest first.</div>`); }, 380);
+      list.insertAdjacentHTML("beforeend", `<div class="empty">Links you add show up here.</div>`); }, 380);
     return;
   }
   if (empty) empty.remove();
   const keep = new Set(jobs.map(j => String(j.id)));
   list.querySelectorAll(".job").forEach(el => { if (!keep.has(el.dataset.id) && !el.classList.contains("leaving")) foldAway(el); });
-  jobs.slice().reverse().forEach(j => {
+  // Downloading first, then queued in the order they'll run, then finished ones newest first.
+  const rank = {active: 0, paused: 1, queued: 2, failed: 3, done: 4};
+  const ordered = jobs.map((j, i) => [j, i]).sort((a, b) => {
+    const ra = rank[a[0].kind] ?? 2, rb = rank[b[0].kind] ?? 2;
+    return ra - rb || (ra >= 3 ? b[1] - a[1] : a[1] - b[1]);
+  }).map(x => x[0]);
+  ordered.forEach(j => {
     let el = list.querySelector(`.job[data-id="${j.id}"]`);
     if (!el) {
       el = document.createElement("div"); el.className = "job enter"; el.dataset.id = j.id;
@@ -519,7 +525,7 @@ function renderJobs(jobs) {
         <div class="sub"></div><span class="badge"></span>`;
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter")));
     }
-    list.appendChild(el);                       // keeps newest-first order; moving a node doesn't rebuild it
+    list.appendChild(el);                       // keeps the order above; moving a node doesn't rebuild it
     const n = el.querySelector(".name"), sub = el.querySelector(".sub"), b = el.querySelector(".badge");
     if (n.textContent !== j.item) { n.textContent = j.item; n.title = j.item; }
     const subText = `${j.types} to ${j.folder}`; if (sub.textContent !== subText) sub.textContent = subText;

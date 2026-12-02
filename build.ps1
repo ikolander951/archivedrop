@@ -4,7 +4,7 @@ Set-Location $PSScriptRoot
 $py = "$env:LOCALAPPDATA\Programs\Python\Python315\python.exe"
 # Every build ships the latest release of every dependency
 & $py -m pip install --upgrade --quiet --disable-pip-version-check --no-warn-script-location pip 2>&1 | Out-Null
-& $py -m pip install --upgrade --quiet --disable-pip-version-check --no-warn-script-location `
+& $py -m pip install --upgrade --upgrade-strategy eager --quiet --disable-pip-version-check --no-warn-script-location `
     internetarchive pywebview pythonnet clr_loader pyinstaller pyinstaller-hooks-contrib requests urllib3 certifi qrcode 2>&1 | Out-Null
 "DEPS: " + ((& $py -m pip list --disable-pip-version-check 2>$null | Select-String 'internetarchive|pywebview|pythonnet|pyinstaller |certifi|urllib3' | % { ($_.Line -split '\s+')[0..1] -join ' ' }) -join ', ') + " on $(& $py --version)"
 Remove-Item -Recurse -Force build_py, dist, out -ErrorAction SilentlyContinue
