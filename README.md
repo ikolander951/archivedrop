@@ -92,9 +92,10 @@ ArchiveDrop isn't the only way to bulk download from archive.org. Depending on h
 
 - **[ia](https://github.com/jjjake/internetarchive)**, the Internet Archive's own command-line tool and Python library. The best choice if you're happy in a terminal, want to script downloads or uploads, or use a Mac or Linux. ArchiveDrop is built on its library.
 - **[ia-get](https://github.com/wimpysworld/ia-get)**, a command-line downloader for Windows, Mac and Linux. Give it an item link and it fetches the files, resumes interrupted downloads and checks each file's hash.
+- **[IA Interact](https://github.com/harrypm/IA-Interact)**, a desktop app and command-line tool for Windows, Mac and Linux, built mainly for managing your own items: upload folders, create items, move or delete files, and download files or whole folders. The best choice if you upload as well as download. It signs in with your archive.org S3 keys.
 - **[Archive Downloader](https://addons.mozilla.org/firefox/addon/archive-downloader/)**, a Firefox extension for quick one-off jobs: scan an item or collection page, filter by file type and download the batch, with nothing to install outside the browser.
 
-ArchiveDrop is for people on Windows who download a lot and would rather not use a terminal: a queue of many links, a folder for each job, speed limits and download hours, and links sent from your phone.
+ArchiveDrop is for people on Windows who download a lot, don't need to upload, and would rather not use a terminal: a queue of many links, a folder for each job, speed limits and download hours, and links sent from your phone.
 
 ## Use it responsibly
 
