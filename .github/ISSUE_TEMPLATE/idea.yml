@@ -1,0 +1,22 @@
+name: Idea or request
+description: Something ArchiveDrop should do, or do differently.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the download job or the annoyance, not just the fix. That helps find the best way to solve it.
+      placeholder: I download whole radio series and want to...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Your idea for how ArchiveDrop could handle it, if you have one.
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today? (optional)
+      description: Another tool, a script, by hand?

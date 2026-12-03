@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problem with an archive.org item itself
+    url: https://help.archive.org/
+    about: If an item is missing, broken or wrongly labelled on archive.org, the Internet Archive's help center is the place to report it.

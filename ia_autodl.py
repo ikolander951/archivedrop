@@ -311,11 +311,13 @@ def parse_line(raw):
             if path[0] == "download" and len(path) > 2:
                 single_file = "/".join(path[2:])
         else:
-            raise ValueError(f"Can't find an item identifier in URL: {head}")
+            raise ValueError("That archive.org link doesn't point to an item. Open the item's page "
+                             "(its address has /details/ in it) and copy the link from there.")
     else:
         ident = head
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ident):
-        raise ValueError(f"Not an archive.org link or item identifier: {head}")
+        raise ValueError("That doesn't look like an archive.org link. "
+                         "Item links look like archive.org/details/some-item.")
     return dict(kind="item", target=ident, file=single_file, globs=globs, subfolder=sub)
 
 
@@ -568,7 +570,8 @@ def plan_item(ident, spec, cfg, dest_root):
     from internetarchive import utils as ia_utils
     item = get_item(ident, request_kwargs={"timeout": 60})
     if not item.exists:
-        raise RuntimeError(f"Item '{ident}' not found (or dark/removed)")
+        raise RuntimeError(f"archive.org has no item called '{ident}'. It may have been taken down, "
+                           "or the link is misspelled")
     if item.metadata.get("access-restricted-item") in (True, "true"):
         log(f"  note: {ident} is access-restricted; some files may need an archive.org sign-in (Settings)")
     files = [f for f in item.get_files() if wanted(f, spec, cfg)]

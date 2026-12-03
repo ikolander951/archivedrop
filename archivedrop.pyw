@@ -28,6 +28,25 @@ def _item_paths(dest, files):
     return out
 
 
+def friendly_net_error(e):
+    """Turn a failed archive.org lookup into a plain message that says what to do next."""
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    name = type(e).__name__
+    if status in (401, 403):
+        return ("This item is private or needs an archive.org account. "
+                "Sign in from Settings, then try again.")
+    if status == 404:
+        return "archive.org has no item at that link. It may have been taken down, or the link is misspelled."
+    if status in (429, 502, 503, 504):
+        return "archive.org is busy right now. Give it a minute and try again."
+    if "Timeout" in name:
+        return "archive.org took too long to answer. It may be slow right now, so try again in a minute."
+    if "Connection" in name or "SSL" in name or "Resolve" in str(e) or "getaddrinfo" in str(e):
+        return ("Couldn't reach archive.org. Check your internet connection. "
+                "If it's fine, archive.org may be down for a bit.")
+    return f"Couldn't check that item on archive.org. Try again in a minute. ({str(e)[:160]})"
+
+
 def _gui_running():
     try:
         return core.pid_alive(int(GUI_PID.read_text().strip()))
@@ -98,7 +117,7 @@ if "--background" in sys.argv:                       # scheduled task: no window
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.10.0"
+VERSION = "1.10.1"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600
@@ -588,10 +607,11 @@ class Api:
             from internetarchive import get_item
             item = get_item(spec["target"], request_kwargs={"timeout": 60})
             if not item.exists:
-                return dict(ok=False, error="No item with that ID. It may have been removed or misspelled.")
+                return dict(ok=False, error="archive.org has no item at that link. It may have been taken down, "
+                                            "or the link is misspelled.")
             files = [f for f in item.get_files() if core.wanted(f, {**spec, "globs": []}, self._cfg)]
         except Exception as e:
-            return dict(ok=False, error=f"Couldn't reach archive.org: {e}")
+            return dict(ok=False, error=friendly_net_error(e))
         title = item.metadata.get("title")
         if isinstance(title, list):
             title = title[0] if title else None

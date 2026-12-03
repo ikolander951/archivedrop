@@ -1,0 +1,50 @@
+name: Something isn't working
+description: A download failed, the app shows an error, or something looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. A few details help a lot. Please don't paste passwords or access keys.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: I pasted a link, picked .pdf files, pressed Download, and it said...
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: The archive.org link (if it's about a download)
+      placeholder: https://archive.org/details/...
+  - type: input
+    id: version
+    attributes:
+      label: ArchiveDrop version
+      description: It's at the bottom of Settings.
+      placeholder: "1.10.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: activity
+    attributes:
+      label: Activity log (optional)
+      description: Copy the last few lines from the Activity tab, if they look related.
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot (optional)
+      description: Drag an image here if it helps show the problem.

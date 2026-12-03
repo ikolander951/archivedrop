@@ -20,7 +20,7 @@
   --sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --display:"Inter Display","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
   --mono:"Cascadia Mono","Consolas",monospace;
-  --out:cubic-bezier(.2,.8,.2,1);
+  --out:cubic-bezier(.2,.8,.2,1); --ease:var(--out);
   /* names the script uses for toast colours */
   --ink:var(--text); --muted:var(--text-muted); --faint:var(--text-faint); --ok:var(--teal); --bad:var(--danger); --warn:var(--warning);
 }
@@ -47,13 +47,18 @@ svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke
 .btn.primary{height:36px;padding:0 16px;border-radius:8px;border:0;background:var(--teal);color:var(--teal-ink);font-weight:500;font-size:13px}
 .btn.primary:hover{background:#3ee0cb}
 .btn.primary svg{stroke-width:2}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-muted)}
+.btn.ghost:hover{background:var(--bg-hover);color:var(--text)}
 .link{color:var(--text-muted);font-size:12px;padding:3px 8px;border-radius:6px}
 .link:hover{color:var(--text);background:var(--bg-hover)}
 
 /* title bar */
 .bar{display:flex;align-items:center;gap:2px;height:44px;padding:0 8px 0 14px;border-bottom:1px solid var(--line-subtle);flex:none}
 .brand{display:flex;align-items:center;gap:9px;font:600 13.5px var(--display);letter-spacing:-.01em;align-self:stretch}
-.mark{width:20px;height:20px}
+.mark{width:20px;height:20px;overflow:visible}
+.mark .blk{transform-origin:center}
+.mark.dropping .blk{animation:logodrop .42s var(--out)}
+@keyframes logodrop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 .bar .grow{flex:1;align-self:stretch}
 .bar .btn{height:30px;background:transparent;border-color:transparent;color:var(--text-muted)}
 .bar .btn:hover{background:var(--bg-hover);color:var(--text)}
@@ -150,6 +155,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .lane .info{display:flex;align-items:baseline;gap:12px;margin-bottom:7px}
 .lane .info .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .lane .info .p{font:500 12px var(--sans);color:var(--text-muted)}
+.vt{display:inline-flex;align-items:center;gap:4px;color:var(--teal);animation:vtin .25s var(--out)}
+.vt svg{width:12px;height:12px;stroke-width:2.6}
+@keyframes vtin{from{opacity:0;transform:translateX(6px)}}
+.lane.done .fill{width:100%!important}
 .tube{position:relative;height:2px;border-radius:1px;background:var(--line);overflow:hidden}
 .fill{position:absolute;inset:0 auto 0 0;width:0;border-radius:1px;background:var(--teal);transition:width .55s linear}
 .lane.verifying .fill{opacity:.55}
@@ -160,14 +169,19 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 
 /* downloads list (sidebar) */
 .list{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:8px}
-.job{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;padding:7px 6px 8px 10px;border-radius:6px;transition:background .12s}
+.job{flex:none;display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:7px 6px 8px 10px;border-radius:6px;transition:background .12s}
+.job .ring{grid-column:1;grid-row:1/3;width:18px;height:18px;display:grid;place-items:center}
+.job .ring svg{width:18px;height:18px;fill:none}
+.okmark{width:18px;height:18px;border-radius:50%;background:var(--teal-wash);color:var(--teal);display:grid;place-items:center}
+.okmark svg{width:11px;height:11px;stroke-width:3}
+.job.kind-failed .sub{color:var(--danger)}.job.kind-paused .sub{color:var(--warning)}
 .job:hover{background:var(--bg-hover)}
-.job .name{grid-column:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px}
-.job .acts{grid-column:2;grid-row:1;display:flex;gap:2px;align-items:center;opacity:0;transition:opacity .12s}
+.job .name{grid-column:2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px}
+.job .acts{grid-column:3;grid-row:1;display:flex;gap:2px;align-items:center;opacity:0;transition:opacity .12s}
 .job:hover .acts,.job:focus-within .acts{opacity:1}
 .job .acts .btn{background:transparent;border-color:transparent;color:var(--text-muted)}
 .job .acts .btn:hover{background:var(--bg-selected);color:var(--text)}
-.job .sub{grid-column:1/3;color:var(--text-muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job .sub{grid-column:2/4;color:var(--text-muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .job .badge{grid-column:1/3;justify-self:start;margin-top:3px;max-width:100%}
 .badge{display:flex;align-items:center;gap:6px;font:500 11.5px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted)}
 .badge::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--text-faint)}
@@ -277,7 +291,7 @@ body.leaving .app{opacity:0;transition:opacity .18s var(--out)}
 <body>
 <div class="app">
   <header class="bar">
-    <div class="brand pywebview-drag-region"><img class="mark" src="mark.svg" alt="">ArchiveDrop</div>
+    <div class="brand pywebview-drag-region"><svg class="mark" id="mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#121722" stroke="none"/><path d="M16 29v14a6 6 0 0 0 6 6h20a6 6 0 0 0 6-6V29" fill="none" stroke="#2dd4bf" stroke-width="7" stroke-linecap="round"/><g class="blk"><path d="M23 9h18v14l-9 9-9-9z" fill="#ff7a45" stroke="#ff7a45" stroke-width="2" stroke-linejoin="round"/></g></svg>ArchiveDrop</div>
     <div class="grow pywebview-drag-region"></div>
     <button class="btn ic updpill" id="updPill" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 19V7M7 11l5-5 5 5"/><path d="M5 20h14"/></svg><span id="updTxt">Update</span></button>
     <button class="btn ic detpill" id="detailsBtn" title="Show technical details: item IDs, full paths, per-file speeds" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Details</button>
@@ -377,6 +391,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const human = n => { n = +n || 0; const u = ["B","KB","MB","GB","TB"]; let i = 0;
   while (n >= 1024 && i < 4) { n /= 1024; i++; } return i ? n.toFixed(n < 10 ? 1 : 0) + " " + u[i] : n + " B"; };
+const TICK = `<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>`;
+let verifyOn = true;  // the app's "check every file" setting; finished files say Verified when it's on
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const dur = s => s >= 3600 ? `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m` : s >= 60 ? `${Math.floor(s/60)}m ${Math.floor(s%60)}s` : `${Math.ceil(s)}s`;
 
 function toast(msg, color) {
@@ -386,6 +403,11 @@ function toast(msg, color) {
 function dialog(html) { $("#dialog").innerHTML = html; $("#scrim").classList.add("show");
   const f = $("#dialog").querySelector("button,input"); f && f.focus(); }
 function closeDialog() { $("#scrim").classList.remove("show"); }
+
+// The logo's block drops into the tray: once at launch, then each time a download finishes.
+function dropLogo() {
+  const m = $("#mark"); m.classList.remove("dropping"); void m.getBoundingClientRect(); m.classList.add("dropping");
+}
 
 function keyOf(link) { // same item as the current preview?
   const m = link.match(/archive\.org\/(?:details|download|metadata)\/([^/?#\s|]+)(?:\/([^?#|]+))?/i);
@@ -402,14 +424,14 @@ async function check(force) {
   if (!force && (checking === key || (preview && preview.key === key))) return;
   checking = key; $("#checkBtn").classList.add("spin");
   const p = $("#preview"); p.classList.add("show");
-  $("#pvTitle").textContent = "Checking…"; $("#pvMeta").textContent = ""; $("#chips").innerHTML = ""; $("#pvQuick").style.display = "none";
+  $("#pvTitle").textContent = "Looking inside…"; $("#pvMeta").textContent = ""; $("#chips").innerHTML = ""; $("#pvQuick").style.display = "none";
   const r = await api.check(link);
   if (checking !== key) return;           // a newer check started
   checking = null; $("#checkBtn").classList.remove("spin");
   if (!r.ok) { preview = null; $("#pvTitle").innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
   preview = r; preview.key = key;
   $("#pvTitle").textContent = r.title;
-  $("#pvMeta").textContent = r.single ? `Single file, ${human(r.size)}` : `${r.count} files, ${human(r.size)}`;
+  $("#pvMeta").textContent = r.single ? `One file, ${human(r.size)}` : `${r.count} files, ${human(r.size)}`;
   if (r.single) return;
   $("#pvQuick").style.display = "";
   $("#chips").innerHTML = r.exts.map(e => `<button class="chip on" data-ext="${esc(e.ext)}"><span class="dot"></span><b>${esc(e.ext)}</b><small>${e.n} ${e.n === 1 ? "file" : "files"}, ${human(e.size)}</small></button>`).join("");
@@ -434,33 +456,59 @@ async function go(force) {
     const r = await api.add_many(bulk, types, $("#system").value.trim(), !!force);
     if (r.confirm) return confirmSystem(r);
     if (!r.ok) { toast(r.error || "None of those links could be added.", "var(--bad)"); return; }
-    toast(r.bad.length ? `Added ${r.added}, skipped ${r.bad.length} that weren't valid` : `Added ${r.added} links`, r.bad.length ? "var(--warn)" : "var(--ok)");
+    toast(r.bad.length ? `Added ${r.added}. Skipped ${r.bad.length} that weren't archive.org item links.` : `Added ${r.added} links`, r.bad.length ? "var(--warn)" : "var(--ok)");
     clearBulk(); $("#link").value = ""; $("#bulkTypes").value = ""; $("#preview").classList.remove("show"); $("#link").focus();
     return;
   }
   const link = $("#link").value.trim();
-  if (!link) { $("#link").focus(); return; }
+  if (!link) { $("#link").focus(); toast("Paste an archive.org link first."); return; }
   if (preview && !preview.single && !document.querySelector(".chip.on")) { toast("Every file type is unticked, so there's nothing to download.", "var(--warn)"); return; }
   const sys = $("#system").value.trim();
   const r = await api.add(link, chosenTypes(), sys, !!force);
   if (r.confirm) return confirmSystem(r);
   if (!r.ok) { toast(r.error, "var(--bad)"); return; }
-  toast("Added to downloads", "var(--ok)");
+  toast("Added to your downloads", "var(--ok)");
   $("#link").value = ""; preview = null; $("#preview").classList.remove("show"); $("#link").focus();
 }
 function confirmSystem(r) {
   {
     const sugg = r.suggestions.map(s => `<button class="btn" data-use="${esc(s)}">Use ${esc(s)}</button>`).join("");
-    dialog(`<h2>No "${esc(r.system)}" folder yet</h2>
-      <p>${r.suggestions.length ? "Did you mean one of these?" : "There's no folder with that name."}</p>
+    dialog(`<h2>There's no "${esc(r.system)}" folder yet</h2>
+      <p>${r.suggestions.length ? "Did you mean one of these?" : "Want me to make it?"}</p>
       <div class="sugg">${sugg}</div>
-      <div class="actions"><button class="btn" onclick="closeDialog()">Cancel</button>
-      <button class="btn" id="mk">Create "${esc(r.system)}"</button></div>`);
+      <div class="actions"><button class="btn ghost" onclick="closeDialog()">Cancel</button>
+      <button class="btn primary" id="mk">Create "${esc(r.system)}"</button></div>`);
     $("#dialog").querySelectorAll("[data-use]").forEach(b => b.onclick = () => { $("#system").value = b.dataset.use; updateWhere(); closeDialog(); go(); });
     $("#mk").onclick = () => { closeDialog(); go(true); };
   }
 }
 
+const maxLeft = {}, lastKind = {};
+function ringSvg(p) { // progress ring, 0..1; an empty track when p is null
+  const C = 2 * Math.PI * 7, arc = p == null ? "" :
+    `<circle cx="9" cy="9" r="7" stroke="var(--teal)" stroke-width="2" stroke-linecap="round" stroke-dasharray="${Math.max(1.5, C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 9 9)" style="transition:stroke-dasharray .4s var(--ease)"/>`;
+  return `<svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="var(--shelf)" stroke-width="2"/>${arc}</svg>`;
+}
+function jobIcon(j) {
+  if (j.kind === "done") return `<span class="okmark">${TICK}</span>`;
+  if (j.kind === "failed") return `<svg viewBox="0 0 18 18" style="color:var(--danger)"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2"/><path d="M9 5.5v4M9 12.4v.1" stroke="currentColor" stroke-width="2"/></svg>`;
+  if (j.kind === "paused") return `<svg viewBox="0 0 18 18" style="color:var(--warning)"><circle cx="9" cy="9" r="7" stroke="var(--shelf)" stroke-width="2"/><path d="M7.3 6.5v5M10.7 6.5v5" stroke="currentColor" stroke-width="1.8"/></svg>`;
+  if (j.kind === "active") {
+    const m = j.status.match(/\((\d+) files?/); let p = 0;
+    if (m) { const left = +m[1]; maxLeft[j.id] = Math.max(maxLeft[j.id] || 0, left); p = maxLeft[j.id] ? 1 - left / maxLeft[j.id] : 0; }
+    return ringSvg(p);
+  }
+  return ringSvg(null);
+}
+function shortStatus(j) { // friendly second line
+  if (j.kind === "active") {
+    const m = j.status.match(/\((\d+) (files?)( left)?\)/);
+    if (m) return `${m[1]} ${m[2]} ${m[3] ? "left" : "to get"}`;
+    return j.status === "Checking" ? "Looking inside…" : j.status;
+  }
+  if (j.kind === "failed") return j.status.replace(/^Failed:\s*/, "Didn't finish: ");
+  return j.status;
+}
 function renderJobs(jobs) {
   // Keyed: existing rows are updated in place, new ones slide in, removed ones fold away.
   const list = $("#list");
@@ -482,38 +530,45 @@ function renderJobs(jobs) {
     const ra = rank[a[0].kind] ?? 2, rb = rank[b[0].kind] ?? 2;
     return ra - rb || (ra >= 3 ? b[1] - a[1] : a[1] - b[1]);
   }).map(x => x[0]);
+  let finished = false;
   ordered.forEach(j => {
     let el = list.querySelector(`.job[data-id="${j.id}"]`);
     if (!el) {
       el = document.createElement("div"); el.className = "job enter"; el.dataset.id = j.id;
-      el.innerHTML = `<div class="name"></div>
+      el.innerHTML = `<span class="ring"></span><div class="name"></div>
         <div class="acts">
           <button class="btn round sm" title="Open folder" data-open="${j.id}"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
           <button class="btn round sm" title="Remove from list" data-rm="${j.id}"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
         </div>
-        <div class="sub"></div><span class="badge"></span>`;
+        <div class="sub"></div>`;
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter")));
     }
     list.appendChild(el);                       // keeps the order above; moving a node doesn't rebuild it
-    const n = el.querySelector(".name"), sub = el.querySelector(".sub"), b = el.querySelector(".badge");
+    if (lastKind[j.id] && lastKind[j.id] !== "done" && j.kind === "done") finished = true;
+    lastKind[j.id] = j.kind;
+    el.className = el.className.replace(/\bkind-\w+/g, "").trim() + " kind-" + j.kind;
+    const n = el.querySelector(".name"), sub = el.querySelector(".sub"), ring = el.querySelector(".ring");
     const label = details ? j.item : (j.title || j.item);
     const tip = j.title && j.title !== j.item ? `${j.title}\nItem ID: ${j.item}` : j.item;
     if (n.textContent !== label) n.textContent = label;
     if (n.title !== tip) n.title = tip;
-    const subText = details ? `${j.types} to ${j.dest || j.folder}` : `${j.types} to ${j.folder}`;
-    if (sub.textContent !== subText) { sub.textContent = subText; sub.title = subText; }
-    if (b.textContent !== j.status || !b.classList.contains(j.kind)) {
-      const had = b.textContent !== "";
-      b.className = "badge " + j.kind; b.textContent = j.status; b.title = j.status;
-      if (had) { void b.offsetWidth; b.classList.add("bump"); }
+    const subText = details ? `${j.status} · ${j.types} to ${j.dest || j.folder}` : `${shortStatus(j)} · ${j.folder}`;
+    if (sub.textContent !== subText) { sub.textContent = subText; sub.title = details ? subText : `${j.status}\n${j.types} to ${j.folder}`; }
+    const icon = jobIcon(j);
+    if (ring._html !== icon) {
+      const old = ring.querySelector("circle[stroke-dasharray]"), nu = icon.match(/stroke-dasharray="([^"]+)"/);
+      if (old && nu && ring._html && ring._html.startsWith("<svg")) old.setAttribute("stroke-dasharray", nu[1]);  // let the ring glide
+      else ring.innerHTML = icon;
+      ring._html = icon;
     }
   });
+  if (finished) dropLogo();
   list.querySelectorAll(".job.leaving").forEach(el => list.appendChild(el));
   // Friendly view: a short tip fills the space under a short list.
   let tipEl = list.querySelector(".tip");
   if (!details && jobs.length < 4) {
     if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "tip";
-      tipEl.innerHTML = `<b>Tip:</b> paste several links at once, type a folder name in <b>Save to</b>, or send links from your phone with the <b>Phone</b> button.`; }
+      tipEl.innerHTML = `<b>Tip:</b> paste a bunch of links at once, type a folder name in <b>Save to</b>, or send links from your phone with <b>Phone</b>.`; }
     list.appendChild(tipEl);
   } else if (tipEl) tipEl.remove();
 }
@@ -528,7 +583,7 @@ function renderLanes(ls) {
   const seen = new Set();
   ls.forEach(l => {
     const key = l.name; seen.add(key);
-    let el = [...box.querySelectorAll(".lane")].find(x => x.dataset.k === key && !x.classList.contains("leaving"));
+    let el = [...box.querySelectorAll(".lane")].find(x => x.dataset.k === key && !x.classList.contains("leaving") && !x.classList.contains("leaving-wait"));
     if (!el) {
       el = document.createElement("div"); el.className = "lane enter"; el.dataset.k = key;
       el.innerHTML = `<div class="info"><span class="n"></span><span class="p"></span></div>
@@ -539,6 +594,7 @@ function renderLanes(ls) {
     }
     const pct = l.size ? Math.min(100, l.have / l.size * 100) : 0;
     const ver = l.phase === "verifying";
+    if (ver) el.dataset.ver = "1";
     el.classList.toggle("verifying", ver);
     el.querySelector(".p").textContent = `${Math.floor(pct)}%`;
     el.querySelector(".fill").style.width = `${pct}%`;
@@ -548,13 +604,16 @@ function renderLanes(ls) {
       : (ver ? "Making sure the file isn't damaged" : waiting ? `Starting… (${human(l.size)})` : `${human(l.have)} of ${human(l.size)}`);
     el.querySelector(".mr").textContent = ver ? "" : l.eta ? `${dur(l.eta)} left` : "";
   });
-  box.querySelectorAll(".lane:not(.leaving)").forEach(el => {
+  box.querySelectorAll(".lane:not(.leaving):not(.leaving-wait)").forEach(el => {
     if (seen.has(el.dataset.k)) return;
-    el.querySelector(".p").textContent = "100%"; el.querySelector(".ml").textContent = "Done"; el.querySelector(".mr").textContent = "";
-    el.style.maxHeight = el.offsetHeight + "px"; void el.offsetHeight;
-    el.classList.add("leaving");
-    setTimeout(() => el.classList.add("gone"), 260);
-    setTimeout(() => el.remove(), 680);
+    // Finished: a short "Verified" (or "Done") moment, then the row folds away.
+    el.classList.add("done", "leaving-wait"); el.classList.remove("verifying");
+    el.querySelector(".p").innerHTML = (el.dataset.ver || verifyOn) ? `<span class="vt">${TICK}Verified</span>` : `<span class="vt">${TICK}Done</span>`;
+    el.querySelector(".ml").textContent = ""; el.querySelector(".mr").textContent = "";
+    setTimeout(() => {
+      el.style.maxHeight = el.offsetHeight + "px"; void el.offsetHeight;
+      el.classList.add("leaving"); setTimeout(() => el.classList.add("gone"), 200); setTimeout(() => el.remove(), 520);
+    }, reduced() ? 600 : 1100);
   });
 }
 // Speed graph: the last ~30 s of total speed (one sample per poll), kept in memory only.
@@ -617,43 +676,44 @@ async function poll() {
     const now = $("#now"), lanes = $("#lanes");
     $("#stopBtn").disabled = !s.busy;
     const up = $("#updPill");
-    if (s.update) { up.style.display = ""; $("#updTxt").textContent = `Update ${s.update.version}`; lastUpdate = s.update; }
+    if (s.update) { up.style.display = ""; $("#updTxt").textContent = `Update to ${s.update.version}`; lastUpdate = s.update; }
     else up.style.display = "none";
     if (s.upd && $("#dlbar")) {
       const u = s.upd, bar = $("#dlbar");
       if (u.state === "downloading") { bar.style.display = "block"; $("#dlfill").style.width = `${u.size ? u.have / u.size * 100 : 0}%`;
         $("#updState").textContent = `Downloading ${human(u.have)} of ${human(u.size)}`; }
       else if (u.state === "installing") { $("#dlfill").style.width = "100%"; $("#updState").textContent = "Installing. ArchiveDrop will close and reopen by itself."; }
-      else if (u.state === "error") { $("#updState").textContent = "Update failed: " + u.error; $("#updGo").disabled = false; }
+      else if (u.state === "error") { $("#updState").textContent = "The update didn't finish: " + u.error; $("#updGo").disabled = false; }
     }
     const sb = $("#sbRight"), live = s.lanes.length && !s.hold;
     const sbHtml = (live ? "<i></i>Downloading · " : "") + esc(`Up to ${s.parallel || 3} files at once`);
     if (sb.innerHTML !== sbHtml) sb.innerHTML = sbHtml;
     const pp = $("#phonePill"); pp.className = "btn ic phonepill " + (s.phone || "off");
-    pp.title = {on: "Phone links: connected", connecting: "Phone links: connecting", offline: "Phone links: offline, retrying", off: "Phone links: off (click to set up)"}[s.phone || "off"];
+    pp.title = {on: "Phone links: connected", connecting: "Phone links: connecting", offline: "Phone links: offline, trying again", off: "Phone links: off (click to set up)"}[s.phone || "off"];
     if (s.lanes.length) {
       idleSig = "";
       now.classList.remove("idle");
-      $("#nowTitle").textContent = s.hold ? "Paused" : s.lanes.length === 1 ? "1 file downloading" : `${s.lanes.length} files downloading at once`;
-      $("#nowStats").textContent = s.hold || (s.limit ? `Total speed, limited to ${human(s.limit)}/s` : "Total speed");
+      const act = s.jobs.find(j => j.kind === "active");
+      $("#nowTitle").textContent = s.hold ? "Paused" : act ? (details ? act.item : (act.title || act.item)) : "Downloading";
+      $("#nowStats").textContent = s.hold || `${s.lanes.length === 1 ? "1 file" : s.lanes.length + " files"} downloading at once`;
       tweenSpeed(s.hold ? null : s.speed);
       drawSpark(s.hold ? null : s.speed);
       renderLanes(s.lanes);
     } else {
       now.classList.add("idle");
-      const [b, sub] = !s.jobs.length && !s.busy ? ["Nothing downloading yet", "Paste an archive.org link above, check what's inside, pick a folder, then press Download."]
+      const [b, sub] = !s.jobs.length && !s.busy ? ["Nothing downloading", "Paste an archive.org link up top to get going."]
         : s.busy ? [s.status, s.hold || "Getting the next files ready."]
         : s.status === "All done" ? ["All done", "Everything in your list has finished."]
-        : [s.status || "Ready", s.hold || `Up to ${s.parallel} files download at a time. Change it in Settings.`];
+        : [s.status || "Ready", s.hold || `Up to ${s.parallel} files download at a time. You can change that in Settings.`];
       drawSpark(null);
       const html = `<div class="idlebox"><img src="logo.svg" alt=""><b>${esc(b)}</b>${esc(sub)}</div>`;
       if (html !== idleSig) {
         idleSig = html; tweenSpeed(null);
         if (lanes.querySelector(".lane:not(.leaving)")) {
           renderLanes([]);
-          setTimeout(() => { if (idleSig === html && !lanes.querySelector(".lane")) lanes.innerHTML = html; }, 720);
+          setTimeout(() => { if (idleSig === html && !lanes.querySelector(".lane")) lanes.innerHTML = html; }, 1600);
         } else if (!lanes.querySelector(".lane")) lanes.innerHTML = html;
-        else setTimeout(() => { if (idleSig === html && !lanes.querySelector(".lane")) lanes.innerHTML = html; }, 720);
+        else setTimeout(() => { if (idleSig === html && !lanes.querySelector(".lane")) lanes.innerHTML = html; }, 1600);
       }
     }
     if (s.log.length) {
@@ -719,14 +779,14 @@ function settings(openPhone) {
       <div class="setrow"><label>Files downloading at the same time</label>
         <div class="seg" id="sPar">${[1,2,3,4,5,6].map(n => `<button data-n="${n}" class="${n === c.parallel ? "on" : ""}">${n}</button>`).join("")}</div></div>
       <div class="switch ${c.originals ? "on" : ""}" id="sOrig" role="switch" tabindex="0"><span class="track"><span class="knob"></span></span>
-        Skip extras the archive generates (thumbnails, previews, metadata)</div>
+        Skip extras the archive makes (thumbnails, previews, metadata)</div>
       <div class="switch ${c.verify ? "on" : ""}" id="sVer" role="switch" tabindex="0"><span class="track"><span class="knob"></span></span>
         Check every file against the archive's checksum</div>
       <div class="sec">
         <h3>Speed and download hours</h3>
-        <p class="hint">Keep ArchiveDrop from filling your connection. The limit is shared by all the files downloading at once.</p>
-        <div class="setrow"><label>Speed limit</label>
-          <div class="seg wide" id="sLim">${[0,1,2,5,10,25].map(n => `<button data-mb="${n}" class="${n === c.limit_mb ? "on" : ""}">${n ? n + " MB/s" : "No limit"}</button>`).join("")}</div></div>
+        <p class="hint">Keep ArchiveDrop from hogging your connection. The cap is shared by all the files downloading at once.</p>
+        <div class="setrow"><label>Speed cap</label>
+          <div class="seg wide" id="sLim">${[0,1,2,5,10,25].map(n => `<button data-mb="${n}" class="${n === c.limit_mb ? "on" : ""}">${n ? n + " MB/s" : "No cap"}</button>`).join("")}</div></div>
         <div class="switch ${c.sched ? "on" : ""}" id="sSch" role="switch" tabindex="0"><span class="track"><span class="knob"></span></span>Only download during set hours</div>
         <div class="setrow"><div class="times" id="sTimes" aria-disabled="${!c.sched}">From <input type="time" id="sFrom" value="${esc(c.sched_start)}">
           to <input type="time" id="sTo" value="${esc(c.sched_end)}"></div>
@@ -761,7 +821,7 @@ function settings(openPhone) {
         <div class="switch ${c.auto_update ? "on" : ""}" id="uAuto" role="switch" tabindex="0"><span class="track"><span class="knob"></span></span>Check for updates automatically</div>
         <div class="setrow"><button class="btn" id="uNow">Check now</button></div>
       </div>
-      <div class="actions"><span class="ver" style="margin-right:auto">ArchiveDrop ${esc(c.version)}</span><button class="btn" onclick="closeDialog()">Cancel</button><button class="btn primary" id="sSave">Save</button></div>`);
+      <div class="actions"><span class="ver" style="margin-right:auto">ArchiveDrop ${esc(c.version)}</span><button class="btn ghost" onclick="closeDialog()">Cancel</button><button class="btn primary" id="sSave">Save</button></div>`);
     let par = c.parallel;
     $("#sPar").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; par = +b.dataset.n;
       $("#sPar").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
@@ -778,7 +838,7 @@ function settings(openPhone) {
       refreshQr(); };
     pOn.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); pOn.click(); } };
     $("#pNew").onclick = async () => { topic.value = await api.phone_new_topic(); refreshQr();
-      toast("New topic made. Re-scan the code on your phone.", "var(--warn)"); };
+      toast("New topic made. Scan the code again on your phone.", "var(--warn)"); };
     $("#pTest").onclick = async () => { const r = await api.phone_test(topic.value, $("#pServer").value, $("#pToken").value);
       toast(r.ok ? "Test sent. Check your phone." : r.error, r.ok ? "var(--ok)" : "var(--bad)"); };
     topic.oninput = refreshQr; $("#pServer").oninput = refreshQr;
@@ -786,7 +846,7 @@ function settings(openPhone) {
     if (openPhone) setTimeout(() => $(".sec").scrollIntoView({block: "start"}), 50);
     const uAuto = $("#uAuto"); uAuto.onclick = () => uAuto.classList.toggle("on");
     uAuto.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); uAuto.click(); } };
-    $("#uNow").onclick = async () => { $("#uNow").textContent = "Checking..."; const r = await api.update_check(); $("#uNow").textContent = "Check now";
+    $("#uNow").onclick = async () => { $("#uNow").textContent = "Checking…"; const r = await api.update_check(); $("#uNow").textContent = "Check now";
       if (!r.ok) toast(r.error, "var(--bad)");
       else if (r.update) { closeDialog(); showUpdate(r.update); }
       else toast(`You're up to date (${r.current}).`, "var(--ok)"); };
@@ -808,7 +868,7 @@ function settings(openPhone) {
         uAuto.classList.contains("on"),
         {verify: sVer.classList.contains("on"), limit_mb: limMb, sched: sSch.classList.contains("on"),
          start: $("#sFrom").value, end: $("#sTo").value});
-      fillSystems(); updateWhere(); closeDialog(); toast("Settings saved", "var(--ok)");
+      verifyOn = sVer.classList.contains("on"); fillSystems(); updateWhere(); closeDialog(); toast("Settings saved", "var(--ok)");
     };
   });
 }
@@ -827,10 +887,10 @@ function mdLite(t) {
 function showUpdate(u) {
   u = u || lastUpdate; if (!u) return;
   dialog(`<h2>ArchiveDrop ${esc(u.version)} is ready</h2>
-    <p>Installing takes about a minute. Your settings, queue and history stay as they are, and any download in progress picks up again afterwards.</p>
+    <p>Installing takes about a minute. Your settings, list and history stay as they are, and any download in progress picks up again afterwards.</p>
     <div class="notes">${mdLite(u.notes) || "No release notes."}</div>
     <div class="dlbar" id="dlbar"><i id="dlfill"></i></div><p class="hint" id="updState" style="margin:8px 0 0"></p>
-    <div class="actions"><button class="btn" onclick="closeDialog()">Later</button>
+    <div class="actions"><button class="btn ghost" onclick="closeDialog()">Later</button>
       <button class="btn primary" id="updGo">Install update</button></div>`);
   $("#updGo").onclick = async () => {
     $("#updGo").disabled = true;
@@ -843,6 +903,7 @@ function fillSystems() { $("#systems").innerHTML = info.systems.map(s => `<optio
 async function start() {
   requestAnimationFrame(moveInk); window.addEventListener("resize", moveInk);
   api = window.pywebview.api;
+  api.settings_get().then(c => { verifyOn = !!c.verify; }).catch(() => {});
   info = await api.info(); fillSystems(); setDetails(info.details);
   $("#detailsBtn").onclick = () => setDetails(!details, true);
   const link = $("#link");
@@ -879,12 +940,12 @@ async function start() {
   $("#closeBtn").onclick = async () => {
     const r = await closeApp(false);
     if (r.confirm) dialog(`<h2>A download is still running</h2><p>If you close now it stops, and it picks up from the same spot next time you open ArchiveDrop.</p>
-      <div class="actions"><button class="btn" onclick="closeDialog()">Keep downloading</button><button class="btn" onclick="closeApp(true)">Close anyway</button></div>`);
+      <div class="actions"><button class="btn ghost" onclick="closeApp(true)">Close anyway</button><button class="btn primary" onclick="closeDialog()">Keep downloading</button></div>`);
   };
   document.querySelectorAll(".pywebview-drag-region").forEach(d => d.addEventListener("dblclick", () => api.toggle_max()));
   $("#scrim").onclick = e => { if (e.target.id === "scrim") closeDialog(); };
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeDialog(); });
-  link.focus(); poll();
+  link.focus(); dropLogo(); poll();
 }
 window.addEventListener("pywebviewready", start);
 </script>
