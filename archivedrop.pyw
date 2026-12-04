@@ -117,7 +117,7 @@ if "--background" in sys.argv:                       # scheduled task: no window
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.10.2"
+VERSION = "1.10.3"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600
@@ -166,6 +166,7 @@ class Api:
             GUI_PID.write_text(str(os.getpid()))
         except OSError:
             pass
+        core.sandbox_warning()       # started from inside another packaged app: its data lives elsewhere
         if self._cfg.get("ntfy_enabled") and self._cfg.get("ntfy_topic"):
             self._inbox.start()
         self._update = None          # dict(version, notes, url, size, page) when a newer release exists

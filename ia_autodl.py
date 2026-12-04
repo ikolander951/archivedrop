@@ -731,33 +731,120 @@ def process(spec, cfg):
 
 # ---------- runs ----------
 def run_queue(cfg, state):
-    lines = read_lines(QUEUE)
+    """Keep up to `parallel` files downloading at once across every queued link, like the window does.
+    queue.txt is read again each time more work is needed, so links added while a run is going
+    are picked up by the same run; the run only ends once a fresh read finds nothing new.
+    Each line is taken once per run: a line with failures waits for the next run (max_attempts)."""
+    from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+    n = max(1, min(6, int(cfg.get("parallel") or 3)))
+    dest_root = Path(os.path.expandvars(cfg["download_dir"]))
     attempts = state.setdefault("attempts", {})
-    for raw in lines:
+    stop = cfg.get("stop_event")
+    seen = set()          # lines this run has taken
+    jobs = {}             # raw -> dict(target, left, got, skipped, errors, closed)
+    backlog = []          # (raw, dest, (file, target, size)) not started yet
+    inflight = {}         # future -> (raw, file name)
+    stopped = None
+
+    def next_line():
+        for raw in read_lines(QUEUE):
+            if raw.strip() and not raw.strip().startswith("#") and raw not in seen:
+                return raw
+        return None
+
+    def close(raw):
+        st = jobs[raw]
+        if st["left"] > 0 or st["closed"]:
+            return
+        st["closed"] = True
+        key = raw.strip()
+        log(f"  {st['target']}: {st['got']} downloaded, {st['skipped']} already present, {len(st['errors'])} failed")
+        if not st["errors"]:
+            finish_queue_line(raw, DONE, "ok")
+            attempts.pop(key, None)
+        else:
+            attempts[key] = attempts.get(key, 0) + 1
+            msg = st["errors"][0] if len(st["errors"]) == 1 else f"{len(st['errors'])} files failed"
+            log(f"  attempt {attempts[key]}/{cfg['max_attempts']} failed: {msg}")
+            if attempts[key] >= cfg["max_attempts"]:
+                finish_queue_line(raw, FAILED, msg)
+                attempts.pop(key, None)
+        save_json(STATE, state)
+
+    def plan(raw):
+        seen.add(raw)
         try:
             spec = parse_line(raw)
         except ValueError as e:
             log(f"Bad queue line moved to failed.txt: {e}")
             finish_queue_line(raw, FAILED, f"bad line: {e}")
-            continue
+            return
         if spec is None:
-            continue
-        key = raw.strip()
-        log(f"QUEUE: {key}")
+            return
+        log(f"QUEUE: {raw.strip()}")
+        st = jobs[raw] = dict(target=spec["target"], left=0, got=0, skipped=0, errors=[], closed=False)
         try:
-            process(spec, cfg)
-            finish_queue_line(raw, DONE, "ok")
-            attempts.pop(key, None)
-        except Stopped as e:              # not a failure: the line stays queued for the next run
-            log(f"  {e}")
-            break
+            if spec["kind"] == "item":
+                idents = [spec["target"]]
+            else:
+                from internetarchive import search_items
+                idents = [r["identifier"] for r in search_items(spec["target"], fields=["identifier"])]
+                log(f"  search matched {len(idents)} item(s)")
+            for ident in idents:
+                try:
+                    dest, todo, skipped, _ = plan_item(ident, spec, cfg, dest_root)
+                except Exception as e:
+                    st["errors"].append(f"{ident}: {e}")
+                    log(f"  !! {ident}: {e}")
+                    continue
+                st["skipped"] += skipped
+                st["left"] += len(todo)
+                backlog.extend((raw, dest, job) for job in todo)
         except Exception as e:
-            attempts[key] = attempts.get(key, 0) + 1
-            log(f"  attempt {attempts[key]}/{cfg['max_attempts']} failed: {e}")
-            if attempts[key] >= cfg["max_attempts"]:
-                finish_queue_line(raw, FAILED, str(e))
-                attempts.pop(key, None)
-        save_json(STATE, state)
+            st["errors"].append(str(e))
+            log(f"  !! {e}")
+        close(raw)
+
+    pool = ThreadPoolExecutor(max_workers=n)
+    try:
+        while True:
+            while stopped is None and len(inflight) < n:
+                try:
+                    if stop is not None and stop.is_set():
+                        raise Stopped("Stopped by user (will resume where it left off)")
+                    _hold(stop)                       # download hours, or the window taking over
+                except Stopped as e:
+                    stopped = e
+                    break
+                if backlog:
+                    raw, dest, (f, target, size) = backlog.pop(0)
+                    inflight[pool.submit(fetch_file, f, dest, target, size, cfg)] = (raw, f.name)
+                    continue
+                raw = next_line()                     # a fresh read of queue.txt every time
+                if raw is None:
+                    break
+                plan(raw)
+            if not inflight:
+                break
+            done, _ = wait(list(inflight), return_when=FIRST_COMPLETED)
+            for fut in done:
+                raw, name = inflight.pop(fut)
+                st = jobs[raw]
+                try:
+                    fut.result()
+                    st["got"] += 1
+                    st["left"] -= 1
+                except Stopped as e:                  # not downloaded; the line stays queued
+                    stopped = stopped or e
+                except Exception as e:
+                    st["errors"].append(f"{name}: {e}")
+                    st["left"] -= 1
+                    log(f"  !! {name}: {e}")
+                close(raw)
+    finally:
+        pool.shutdown(wait=True)
+    if stopped is not None:                           # not a failure: unfinished lines stay queued
+        log(f"  {stopped}")
 
 
 def finish_queue_line(raw, dest_file, note):
@@ -924,6 +1011,60 @@ def interactive(cfg):
         print("\nDone. Results are in done.txt / failed.txt. Paste another link, or q to quit.")
 
 
+def note_now_and_then(msg, hours=1):
+    """Log msg, unless the same message was logged less than `hours` ago (kept in skip.note)."""
+    note, now = HOME / "skip.note", time.time()
+    seen = load_json(note, {})
+    if not isinstance(seen, dict):
+        seen = {}
+    try:
+        if now - float(seen.get(msg) or 0) < hours * 3600:
+            return
+    except (TypeError, ValueError):
+        pass
+    log(msg)
+    seen = {m: t for m, t in seen.items() if isinstance(t, (int, float)) and now - t < 2 * 86400}
+    seen[msg] = now
+    try:
+        save_json(note, seen)
+    except OSError:
+        pass
+
+
+def sandbox_copies(days=3):
+    """Packaged (MSIX) apps that hold their own recently used copy of ArchiveDrop's data.
+    A program started from inside a packaged app runs in that app's sandbox, and Windows keeps its
+    %LOCALAPPDATA% writes in Packages\\<app>\\LocalCache\\Local instead. ArchiveDrop started that way
+    has its own queue, settings and lock, which a copy started normally (or the scheduled task)
+    never sees. Only meaningful for the installed app's default data folder."""
+    if os.name != "nt" or os.environ.get("ARCHIVEDROP_DATA") or PORTABLE or not getattr(sys, "frozen", False):
+        return []
+    pkgs = Path(os.environ.get("LOCALAPPDATA", "")) / "Packages"
+    found, cutoff = [], time.time() - days * 86400
+    try:
+        for d in pkgs.glob("*/LocalCache/Local/ArchiveDrop"):
+            try:
+                newest = max((p.stat().st_mtime for p in (d / "queue.txt", d / "config.json", d / "done.txt")
+                              if p.exists()), default=0)
+            except OSError:
+                continue
+            if newest >= cutoff:
+                found.append(d.parents[2].name)
+    except OSError:
+        pass
+    return found
+
+
+def sandbox_warning():
+    pkgs = sandbox_copies()
+    for pkg in pkgs:
+        note_now_and_then(f"Warning: ArchiveDrop has been started from inside another app ({pkg}), so Windows "
+                          "keeps a separate copy of its queue and settings in that app's sandbox. That copy, this "
+                          "one and the scheduled background task don't see each other's queue. Start ArchiveDrop "
+                          "from the Start menu instead.", hours=24)
+    return pkgs
+
+
 def main():
     cfg = {**DEFAULT_CONFIG, **load_json(CONFIG_FILE, {})}
     if not CONFIG_FILE.exists():
@@ -940,19 +1081,14 @@ def main():
             ask("Something went wrong (details in logs). Press Enter to close.")
         return
     apply_limits(cfg)
+    sandbox_warning()
     if not in_window():
+        note_now_and_then(f"{hold_text()}; the next scheduled run checks again.", hours=6)
         return True                       # outside download hours: the next scheduled run tries again
     if not acquire_lock(cfg):
-        # Say so once per holder, not every 15 minutes: a skipped run used to leave no trace at all.
-        holder = lock_holder()
-        note = HOME / "skip.note"
-        try:
-            seen = note.read_text().strip()
-        except OSError:
-            seen = ""
-        if str(holder) != seen:
-            log(f"Another ArchiveDrop run is already downloading (pid {holder}); this one waits its turn.")
-            note.write_text(str(holder))
+        # A skipped run used to leave no trace at all. Say so, but at most once an hour per holder.
+        note_now_and_then(f"Another ArchiveDrop run is already downloading (pid {lock_holder()}); "
+                          "this one waits its turn.")
         return True
     try:
         state = load_json(STATE, {})
