@@ -101,23 +101,23 @@ def _background():
         except Exception as e:
             core.log(f"PHONE: background check failed: {e}")
     core.HANDOVER = True                 # stop and let the window take over if it opens
-    core.main()
+    ok = core.main()
     if added:
         done = "\n".join(core.read_lines(core.DONE))
         for line in added:
             name = core.parse_line(line)["target"]
             if line not in core.read_lines(core.QUEUE) and line.strip() in done:
                 phone.reply(cfg, f"Done: {name}", "Done", "white_check_mark")
+    return ok is not False
 
 
 if "--background" in sys.argv:                       # scheduled task: no window
-    _background()
-    sys.exit(0)
+    sys.exit(0 if _background() else 1)
 
 import webview  # noqa: E402
 
 APP = "ArchiveDrop"
-VERSION = "1.10.1"
+VERSION = "1.10.2"
 REPO = "ikolander951/archivedrop"
 ASSET = "ArchiveDrop-Setup.exe"
 UPDATE_EVERY = 6 * 3600

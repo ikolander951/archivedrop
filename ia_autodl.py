@@ -795,16 +795,48 @@ def run_watch(cfg, state, force=False):
     save_json(STATE, state)
 
 
+def lock_holder():
+    """PID of the ArchiveDrop run that holds the lock, or None if the lock is free or stale.
+    A lock is stale when its process is gone, or when Windows has given that PID to another
+    program since (it isn't ArchiveDrop, or it started after the lock was written). The old
+    12-hour age rule is gone: a long run kept its lock, and a reused PID blocked every run."""
+    try:
+        pid = int(LOCK.read_text().strip())
+        written = LOCK.stat().st_mtime
+    except (OSError, ValueError):
+        return None
+    if pid == os.getpid() or not pid_alive(pid):
+        return None
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, pid)            # QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            buf = ctypes.create_unicode_buffer(520)
+            n = wintypes.DWORD(520)
+            if not k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
+                return None
+            name, mine = Path(buf.value).name.lower(), Path(sys.executable).name.lower()
+            if name != mine and not (not getattr(sys, "frozen", False) and name.startswith("python")):
+                return None                                # PID reused by another program
+            t = [wintypes.FILETIME() for _ in range(4)]
+            if k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]):
+                ft = (t[0].dwHighDateTime << 32) | t[0].dwLowDateTime
+                started = (ft - 116444736000000000) / 1e7
+                if started > written + 5:
+                    return None                            # started after the lock was written
+        finally:
+            k32.CloseHandle(h)
+    return pid
+
+
 def acquire_lock(cfg):
     if LOCK.exists():
-        age_h = (time.time() - LOCK.stat().st_mtime) / 3600
-        if age_h < cfg["lock_stale_hours"]:
-            try:
-                pid = int(LOCK.read_text().strip())
-                if pid_alive(pid):
-                    return False
-            except Exception:
-                return False
+        if lock_holder() is not None:
+            return False
         LOCK.unlink(missing_ok=True)
     LOCK.write_text(str(os.getpid()))
     return True
@@ -909,16 +941,27 @@ def main():
         return
     apply_limits(cfg)
     if not in_window():
-        return                            # outside download hours: the next scheduled run tries again
+        return True                       # outside download hours: the next scheduled run tries again
     if not acquire_lock(cfg):
-        print("Another run is in progress; exiting.")
-        return
+        # Say so once per holder, not every 15 minutes: a skipped run used to leave no trace at all.
+        holder = lock_holder()
+        note = HOME / "skip.note"
+        try:
+            seen = note.read_text().strip()
+        except OSError:
+            seen = ""
+        if str(holder) != seen:
+            log(f"Another ArchiveDrop run is already downloading (pid {holder}); this one waits its turn.")
+            note.write_text(str(holder))
+        return True
     try:
         state = load_json(STATE, {})
         run_queue(cfg, state)
         run_watch(cfg, state, force="--sync-now" in sys.argv)
+        return True
     except Exception:
         log("FATAL:\n" + traceback.format_exc())
+        return False                      # non-zero exit so Task Scheduler shows the failure
     finally:
         LOCK.unlink(missing_ok=True)
 
